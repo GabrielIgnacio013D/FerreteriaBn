@@ -1,12 +1,14 @@
 import { Container, Navbar, Nav, Card, Row, Col, Button } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 function MenuPrincipal({ onLogout }) {
   const navigate = useNavigate();
+  const { usuario, esAdmin, cerrarSesion: salir } = useAuth();
 
   const cerrarSesion = () => {
     if (onLogout) onLogout();
-    localStorage.removeItem('usuario');
+    salir();
     navigate('/login');
   };
 
@@ -50,17 +52,19 @@ function MenuPrincipal({ onLogout }) {
                   Categorías
                 </Nav.Link>
 
-                <Nav.Link
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate('/admin/productos');
-                  }}
-                >
-                  Administración
-                </Nav.Link>
+                {esAdmin && (
+                  <Nav.Link
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/admin/usuarios');
+                    }}
+                  >
+                    Administración
+                  </Nav.Link>
+                )}
 
-                <span className="text-white mx-3">Bienvenido(a)</span>
+                <span className="text-white mx-3">Bienvenido(a){usuario ? `, ${usuario.nombre}` : ''}</span>
 
                 <Button variant="outline-light" size="sm" onClick={cerrarSesion}>
                   Cerrar Sesión
@@ -121,26 +125,28 @@ function MenuPrincipal({ onLogout }) {
                 </Card>
               </Col>
 
-              <Col md={4}>
-                <Card as="article" className="h-100 shadow-sm text-center p-3 border-0">
-                  <Card.Body>
-                    <div aria-hidden="true" style={{ fontSize: '3rem' }}>⚙️</div>
-                    <Card.Title as="h2" className="h4 mt-3">
-                      Administración
-                    </Card.Title>
-                    <Card.Text>
-                      Crea, edita y elimina productos del catálogo.
-                    </Card.Text>
-                    <Button
-                      variant="outline-primary"
-                      className="w-100 mt-2"
-                      onClick={() => navigate('/admin/productos')}
-                    >
-                      Administrar
-                    </Button>
-                  </Card.Body>
-                </Card>
-              </Col>
+              {esAdmin && (
+                <Col md={4}>
+                  <Card as="article" className="h-100 shadow-sm text-center p-3 border-0">
+                    <Card.Body>
+                      <div aria-hidden="true" style={{ fontSize: '3rem' }}>⚙️</div>
+                      <Card.Title as="h2" className="h4 mt-3">
+                        Administración
+                      </Card.Title>
+                      <Card.Text>
+                        Gestiona los usuarios y el catálogo.
+                      </Card.Text>
+                      <Button
+                        variant="outline-primary"
+                        className="w-100 mt-2"
+                        onClick={() => navigate('/admin/usuarios')}
+                      >
+                        Administrar
+                      </Button>
+                    </Card.Body>
+                  </Card>
+                </Col>
+              )}
             </Row>
           </section>
         </Container>

@@ -5,6 +5,7 @@ import InputTexto from '../components/atoms/InputTexto';
 import BotonSubmit from '../components/atoms/BotonSubmit';
 import { useCarrito } from '../context/CarritoContext';
 import { useProductos } from '../context/ProductosContext';
+import { useAuth } from '../context/AuthContext';
 import { crearPedido } from '../services/pedidoService';
 import { validarObligatorio, validarEmail } from '../utils/validaciones';
 import { formatearPrecio } from '../utils/formato';
@@ -14,12 +15,13 @@ function Checkout() {
   const navigate = useNavigate();
   const { items, total, vaciar } = useCarrito();
   const { productos, actualizar } = useProductos();
+  const { usuario } = useAuth();
   useTituloPagina('Confirmar solicitud');
 
   const [datos, setDatos] = useState({
     nombre: '',
     apellidos: '',
-    email: localStorage.getItem('usuario') ?? '',
+    email: usuario?.correo ?? '',
     direccion: '',
   });
   const [errores, setErrores] = useState({});

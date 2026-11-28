@@ -19,7 +19,7 @@ function FormularioLogin({ onEnviar }) {
     setErrores(nuevosErrores);
 
     if (nuevosErrores.email === '' && nuevosErrores.password === '') {
-      onEnviar({ email });
+      onEnviar({ email, password });
     }
   };
 

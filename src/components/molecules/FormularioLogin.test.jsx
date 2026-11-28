@@ -37,12 +37,12 @@ describe('FormularioLogin', () => {
     expect(screen.getByText('La contraseña debe tener al menos 6 caracteres')).toBeInTheDocument()
   })
 
-  it('llama a onEnviar con el correo cuando todo es válido', async () => {
+  it('llama a onEnviar con el correo y la contraseña cuando todo es válido', async () => {
     const onEnviar = vi.fn()
     render(<FormularioLogin onEnviar={onEnviar} />)
     await userEvent.type(screen.getByLabelText('Correo Electrónico'), 'gabo@correo.cl')
     await userEvent.type(screen.getByLabelText('Contraseña'), '123456')
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar Sesión' }))
-    expect(onEnviar).toHaveBeenCalledWith({ email: 'gabo@correo.cl' })
+    expect(onEnviar).toHaveBeenCalledWith({ email: 'gabo@correo.cl', password: '123456' })
   })
 })

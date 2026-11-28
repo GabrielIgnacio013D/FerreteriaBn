@@ -1,17 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { CarritoProvider } from '../context/CarritoContext'
-import { crearUsuario } from '../services/usuarioService'
 import Registro from './Registro'
 
 const navegar = vi.hoisted(() => vi.fn())
+const registrar = vi.hoisted(() => vi.fn())
+const iniciarSesion = vi.hoisted(() => vi.fn())
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const real = await importOriginal()
   return { ...real, useNavigate: () => navegar }
 })
+
+vi.mock('../services/authService', () => ({ registrar }))
+
+vi.mock('../context/AuthContext', () => ({
+  useAuth: () => ({ iniciarSesion, usuario: null }),
+}))
 
 function montar() {
   render(
@@ -34,13 +41,16 @@ async function llenar(email = 'gabo@correo.cl', clave = '123456', confirmar = '1
 describe('Registro (página)', () => {
   beforeEach(() => {
     localStorage.clear()
-    navegar.mockClear()
+    navegar.mockReset()
+    registrar.mockReset()
+    iniciarSesion.mockReset()
   })
 
   it('muestra errores si los campos están vacíos', async () => {
     montar()
     await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
     expect(screen.getByText('El nombre es obligatorio')).toBeInTheDocument()
+    expect(registrar).not.toHaveBeenCalled()
     expect(navegar).not.toHaveBeenCalled()
   })
 
@@ -48,20 +58,31 @@ describe('Registro (página)', () => {
     montar()
     await llenar('gabo@correo.cl', '123456', '654321')
     expect(screen.getByText('Las contraseñas no coinciden')).toBeInTheDocument()
+    expect(registrar).not.toHaveBeenCalled()
+  })
+
+  it('muestra el error de la API si el correo ya está registrado', async () => {
+    registrar.mockRejectedValue({
+      response: { status: 409, data: { error: 'El correo ya está registrado' } },
+    })
+    montar()
+    await llenar()
+    expect(await screen.findByText('El correo ya está registrado')).toBeInTheDocument()
     expect(navegar).not.toHaveBeenCalled()
   })
 
-  it('avisa si el correo ya está registrado', async () => {
-    crearUsuario({ nombre: 'Otro', email: 'gabo@correo.cl', clave: '123456' })
+  it('registra, inicia sesión y navega al menú con datos válidos', async () => {
+    registrar.mockResolvedValue({ id: 1 })
+    iniciarSesion.mockResolvedValue({ id: 1 })
     montar()
     await llenar()
-    expect(screen.getByText('Ese correo ya está registrado')).toBeInTheDocument()
-  })
 
-  it('crea el usuario y navega al menú con datos válidos', async () => {
-    montar()
-    await llenar()
-    expect(JSON.parse(localStorage.getItem('usuarios'))[0].email).toBe('gabo@correo.cl')
-    expect(navegar).toHaveBeenCalledWith('/menu')
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('/menu'))
+    expect(registrar).toHaveBeenCalledWith({
+      nombre: 'Gabo',
+      correo: 'gabo@correo.cl',
+      password: '123456',
+    })
+    expect(iniciarSesion).toHaveBeenCalledWith({ correo: 'gabo@correo.cl', password: '123456' })
   })
 })
