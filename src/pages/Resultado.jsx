@@ -1,34 +1,56 @@
+import { useEffect, useState } from 'react';
 import { Container, Table, Button } from 'react-bootstrap';
 import { useNavigate, useParams } from 'react-router-dom';
 import { obtenerPedido } from '../services/pedidoService';
 import { useTituloPagina } from '../hooks/useTituloPagina';
 import { formatearPrecio } from '../utils/formato';
+import { mensajeApi } from '../utils/mensajeApi';
 
 function Resultado() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [pedido, setPedido] = useState(null);
+  const [cargando, setCargando] = useState(id !== 'error');
+  const [error, setError] = useState('');
   useTituloPagina('Resultado de la solicitud');
+
+  // La API entrega la solicitud solo a su dueño o a un administrador
+  useEffect(() => {
+    if (id === 'error') return undefined;
+    let activo = true;
+    obtenerPedido(id)
+      .then((datos) => activo && setPedido(datos))
+      .catch((err) => activo && setError(mensajeApi(err, 'No se pudo cargar la solicitud.')))
+      .finally(() => activo && setCargando(false));
+    return () => {
+      activo = false;
+    };
+  }, [id]);
 
   if (id === 'error') {
     return (
       <Container className="py-5">
         <div className="alert alert-danger">
           <h1 className="h4">No se pudo registrar la solicitud</h1>
-          <p className="mb-0">
-            Algún producto ya no tiene stock suficiente. Revisa tu carrito e inténtalo de nuevo.
-          </p>
+          <p className="mb-0">Revisa tu carrito e inténtalo de nuevo.</p>
         </div>
         <Button onClick={() => navigate('/carrito')}>Volver al carrito</Button>
       </Container>
     );
   }
 
-  const pedido = obtenerPedido(Number(id));
+  if (cargando) {
+    return (
+      <Container className="py-5">
+        <div className="alert alert-info">Cargando solicitud...</div>
+      </Container>
+    );
+  }
 
   if (!pedido) {
     return (
       <Container className="py-5">
-        <div className="alert alert-warning">Solicitud no encontrada.</div>
+        <div className="alert alert-warning">{error || 'Solicitud no encontrada.'}</div>
         <Button onClick={() => navigate('/productos')}>Ir a productos</Button>
       </Container>
     );
@@ -54,10 +76,10 @@ function Resultado() {
           </thead>
           <tbody>
             {pedido.items.map((item) => (
-              <tr key={item.id}>
+              <tr key={item.producto_id}>
                 <td>{item.nombre}</td>
                 <td>{item.cantidad}</td>
-                <td>{formatearPrecio(item.precio * item.cantidad)}</td>
+                <td>{formatearPrecio(item.subtotal)}</td>
               </tr>
             ))}
           </tbody>

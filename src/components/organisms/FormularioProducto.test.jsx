@@ -3,43 +3,88 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioProducto from './FormularioProducto'
 
+const CATEGORIAS = [
+  { id: 1, nombre: 'Herramientas' },
+  { id: 2, nombre: 'Pinturas' },
+]
+
+function montar(props = {}) {
+  const onGuardar = vi.fn()
+  const onCancelar = vi.fn()
+  render(
+    <FormularioProducto
+      categorias={CATEGORIAS}
+      onGuardar={onGuardar}
+      onCancelar={onCancelar}
+      {...props}
+    />
+  )
+  return { onGuardar, onCancelar }
+}
+
 describe('FormularioProducto', () => {
   it('muestra errores y no guarda si los campos están vacíos', async () => {
-    const onGuardar = vi.fn()
-    render(<FormularioProducto onGuardar={onGuardar} onCancelar={vi.fn()} />)
+    const { onGuardar } = montar()
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(screen.getByText('El nombre es obligatorio')).toBeInTheDocument()
     expect(screen.getByText('El precio es obligatorio')).toBeInTheDocument()
     expect(onGuardar).not.toHaveBeenCalled()
   })
 
-  it('guarda los datos convertidos cuando todo es válido', async () => {
-    const onGuardar = vi.fn()
-    render(<FormularioProducto onGuardar={onGuardar} onCancelar={vi.fn()} />)
+  it('ofrece las categorías de la API en un selector', () => {
+    montar()
+    const opciones = screen.getAllByRole('option').map((o) => o.textContent)
+    expect(opciones).toEqual(['Selecciona una categoría', 'Herramientas', 'Pinturas'])
+  })
+
+  it('envía los datos con los nombres de campo que espera la API', async () => {
+    const { onGuardar } = montar()
     await userEvent.type(screen.getByLabelText('Nombre'), 'Martillo')
-    await userEvent.type(screen.getByLabelText('Categoría'), 'Herramientas')
+    await userEvent.selectOptions(screen.getByLabelText('Categoría'), '1')
     await userEvent.type(screen.getByLabelText('Precio'), '15990')
     await userEvent.type(screen.getByLabelText('Stock'), '5')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
     expect(onGuardar).toHaveBeenCalledWith({
       nombre: 'Martillo',
       descripcion: '',
-      categoria: 'Herramientas',
+      categoria_id: 1,
       precio: 15990,
       stock: 5,
+      stock_critico: 5,
     })
   })
 
+  it('no guarda si el precio no es un número entero', async () => {
+    const { onGuardar } = montar()
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Martillo')
+    await userEvent.selectOptions(screen.getByLabelText('Categoría'), '1')
+    await userEvent.type(screen.getByLabelText('Precio'), '10.5')
+    await userEvent.type(screen.getByLabelText('Stock'), '5')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(onGuardar).not.toHaveBeenCalled()
+  })
+
   it('carga los datos del producto al editar', () => {
-    const producto = { id: 1, nombre: 'Martillo', descripcion: 'De acero', categoria: 'Herramientas', precio: 15990, stock: 12 }
-    render(<FormularioProducto producto={producto} onGuardar={vi.fn()} onCancelar={vi.fn()} />)
+    const producto = {
+      id: 1,
+      nombre: 'Martillo',
+      descripcion: 'De acero',
+      categoria_id: 2,
+      categoria: 'Pinturas',
+      precio: 15990,
+      stock: 12,
+      stock_critico: 3,
+    }
+    montar({ producto })
     expect(screen.getByLabelText('Nombre')).toHaveValue('Martillo')
+    expect(screen.getByLabelText('Categoría')).toHaveValue('2')
     expect(screen.getByLabelText('Stock')).toHaveValue(12)
+    expect(screen.getByLabelText('Stock crítico')).toHaveValue(3)
   })
 
   it('llama a onCancelar al presionar Cancelar', async () => {
-    const onCancelar = vi.fn()
-    render(<FormularioProducto onGuardar={vi.fn()} onCancelar={onCancelar} />)
+    const { onCancelar } = montar()
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(onCancelar).toHaveBeenCalled()
   })

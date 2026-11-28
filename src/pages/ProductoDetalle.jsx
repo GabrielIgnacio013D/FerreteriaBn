@@ -9,12 +9,21 @@ import { formatearPrecio } from '../utils/formato';
 function ProductoDetalle() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { productos } = useProductos();
+  const { productos, cargando } = useProductos();
   const { agregar } = useCarrito();
   const [agregado, setAgregado] = useState(false);
 
   const producto = productos.find((p) => p.id === Number(id));
-  useTituloPagina(producto ? producto.nombre : 'Producto no encontrado');
+  useTituloPagina(producto ? producto.nombre : 'Producto');
+
+  // Mientras llega el catálogo desde la API no se puede decir que el producto no existe
+  if (cargando) {
+    return (
+      <Container className="py-5">
+        <div className="alert alert-info">Cargando producto...</div>
+      </Container>
+    );
+  }
 
   if (!producto) {
     return (

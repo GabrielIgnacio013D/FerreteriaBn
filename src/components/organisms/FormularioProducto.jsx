@@ -4,17 +4,27 @@ import InputTexto from '../atoms/InputTexto';
 import BotonSubmit from '../atoms/BotonSubmit';
 import { validarObligatorio, validarNumero } from '../../utils/validaciones';
 
-const VACIO = { nombre: '', descripcion: '', categoria: '', precio: '', stock: '' };
+const VACIO = {
+  nombre: '',
+  descripcion: '',
+  categoriaId: '',
+  precio: '',
+  stock: '',
+  stockCritico: '5',
+};
 
-function FormularioProducto({ producto, onGuardar, onCancelar }) {
+const esEntero = (valor) => Number.isInteger(Number(valor));
+
+function FormularioProducto({ producto, categorias, onGuardar, onCancelar }) {
   const [datos, setDatos] = useState(
     producto
       ? {
           nombre: producto.nombre,
           descripcion: producto.descripcion ?? '',
-          categoria: producto.categoria,
+          categoriaId: String(producto.categoria_id),
           precio: String(producto.precio),
           stock: String(producto.stock),
+          stockCritico: String(producto.stock_critico ?? 5),
         }
       : VACIO
   );
@@ -27,19 +37,28 @@ function FormularioProducto({ producto, onGuardar, onCancelar }) {
 
     const nuevos = {
       nombre: validarObligatorio(datos.nombre, 'El nombre'),
-      categoria: validarObligatorio(datos.categoria, 'La categoría'),
-      precio: validarNumero(datos.precio, 1, 'El precio'),
-      stock: validarNumero(datos.stock, 0, 'El stock'),
+      categoriaId: validarObligatorio(datos.categoriaId, 'La categoría'),
+      precio:
+        validarNumero(datos.precio, 1, 'El precio') ||
+        (esEntero(datos.precio) ? '' : 'El precio debe ser un número entero'),
+      stock:
+        validarNumero(datos.stock, 0, 'El stock') ||
+        (esEntero(datos.stock) ? '' : 'El stock debe ser un número entero'),
+      stockCritico:
+        validarNumero(datos.stockCritico, 0, 'El stock crítico') ||
+        (esEntero(datos.stockCritico) ? '' : 'El stock crítico debe ser un número entero'),
     };
     setErrores(nuevos);
 
     if (Object.values(nuevos).every((mensaje) => mensaje === '')) {
+      // Con los nombres de campo que espera la API (snake_case)
       onGuardar({
         nombre: datos.nombre.trim(),
         descripcion: datos.descripcion.trim(),
-        categoria: datos.categoria.trim(),
+        categoria_id: Number(datos.categoriaId),
         precio: Number(datos.precio),
         stock: Number(datos.stock),
+        stock_critico: Number(datos.stockCritico),
       });
     }
   };
@@ -59,15 +78,26 @@ function FormularioProducto({ producto, onGuardar, onCancelar }) {
         value={datos.descripcion}
         onChange={cambiar('descripcion')}
       />
-      <InputTexto
-        id="producto-categoria"
-        label="Categoría"
-        value={datos.categoria}
-        onChange={cambiar('categoria')}
-        error={errores.categoria}
-      />
+
+      <Form.Group className="mb-3" controlId="producto-categoria">
+        <Form.Label>Categoría</Form.Label>
+        <Form.Select
+          value={datos.categoriaId}
+          onChange={cambiar('categoriaId')}
+          isInvalid={Boolean(errores.categoriaId)}
+        >
+          <option value="">Selecciona una categoría</option>
+          {categorias.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nombre}
+            </option>
+          ))}
+        </Form.Select>
+        <Form.Control.Feedback type="invalid">{errores.categoriaId}</Form.Control.Feedback>
+      </Form.Group>
+
       <Row>
-        <Col md={6}>
+        <Col md={4}>
           <InputTexto
             id="producto-precio"
             label="Precio"
@@ -77,7 +107,7 @@ function FormularioProducto({ producto, onGuardar, onCancelar }) {
             error={errores.precio}
           />
         </Col>
-        <Col md={6}>
+        <Col md={4}>
           <InputTexto
             id="producto-stock"
             label="Stock"
@@ -85,6 +115,16 @@ function FormularioProducto({ producto, onGuardar, onCancelar }) {
             value={datos.stock}
             onChange={cambiar('stock')}
             error={errores.stock}
+          />
+        </Col>
+        <Col md={4}>
+          <InputTexto
+            id="producto-stock-critico"
+            label="Stock crítico"
+            type="number"
+            value={datos.stockCritico}
+            onChange={cambiar('stockCritico')}
+            error={errores.stockCritico}
           />
         </Col>
       </Row>

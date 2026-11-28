@@ -7,26 +7,22 @@ import { useCarrito } from '../context/CarritoContext';
 import { useProductos } from '../context/ProductosContext';
 import { useAuth } from '../context/AuthContext';
 import { crearPedido } from '../services/pedidoService';
-import { validarObligatorio, validarEmail } from '../utils/validaciones';
+import { validarObligatorio } from '../utils/validaciones';
 import { formatearPrecio } from '../utils/formato';
+import { mensajeApi } from '../utils/mensajeApi';
 import { useTituloPagina } from '../hooks/useTituloPagina';
 
 function Checkout() {
   const navigate = useNavigate();
   const { items, total, vaciar } = useCarrito();
-  const { productos, actualizar } = useProductos();
+  const { recargar } = useProductos();
   const { usuario } = useAuth();
   useTituloPagina('Confirmar solicitud');
 
-  const [datos, setDatos] = useState({
-    nombre: '',
-    apellidos: '',
-    email: usuario?.correo ?? '',
-    direccion: '',
-  });
-  const [errores, setErrores] = useState({});
-
-  const cambiar = (campo) => (e) => setDatos({ ...datos, [campo]: e.target.value });
+  const [direccion, setDireccion] = useState('');
+  const [errorDireccion, setErrorDireccion] = useState('');
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
 
   if (items.length === 0) {
     return (
@@ -37,35 +33,36 @@ function Checkout() {
     );
   }
 
-  const manejarSubmit = (e) => {
+  // La API identifica al cliente por su token, así que sin sesión no se puede enviar la solicitud
+  if (!usuario) {
+    return (
+      <Container className="py-5">
+        <div className="alert alert-warning">Inicia sesión para confirmar tu solicitud.</div>
+        <Button onClick={() => navigate('/login')}>Iniciar sesión</Button>
+      </Container>
+    );
+  }
+
+  const manejarSubmit = async (e) => {
     e.preventDefault();
+    setError('');
 
-    const nuevos = {
-      nombre: validarObligatorio(datos.nombre, 'El nombre'),
-      apellidos: validarObligatorio(datos.apellidos, 'Los apellidos'),
-      email: validarEmail(datos.email),
-      direccion: validarObligatorio(datos.direccion, 'La dirección'),
-    };
-    setErrores(nuevos);
-    if (!Object.values(nuevos).every((m) => m === '')) return;
+    const mensajeError = validarObligatorio(direccion, 'La dirección');
+    setErrorDireccion(mensajeError);
+    if (mensajeError) return;
 
-    const hayStock = items.every((item) => {
-      const p = productos.find((x) => x.id === item.id);
-      return p && p.stock >= item.cantidad;
-    });
-    if (!hayStock) {
-      navigate('/resultado/error');
-      return;
+    setEnviando(true);
+    try {
+      // El servidor valida el stock, fija los precios y calcula el total
+      const solicitud = await crearPedido({ direccion: direccion.trim(), items });
+      vaciar();
+      await recargar();
+      navigate(`/resultado/${solicitud.id}`);
+    } catch (err) {
+      // Ej.: 409 "Stock insuficiente para ... (disponible: N)"
+      setError(mensajeApi(err, 'No se pudo registrar la solicitud.'));
+      setEnviando(false);
     }
-
-    items.forEach((item) => {
-      const p = productos.find((x) => x.id === item.id);
-      actualizar(item.id, { stock: p.stock - item.cantidad });
-    });
-
-    const pedido = crearPedido({ cliente: { ...datos }, items, total });
-    vaciar();
-    navigate(`/resultado/${pedido.id}`);
   };
 
   return (
@@ -77,37 +74,21 @@ function Checkout() {
             <Card className="shadow-sm border-0">
               <Card.Body>
                 <h2 className="h5 mb-3">Tus datos</h2>
+                <p className="mb-1"><strong>Cliente:</strong> {usuario.nombre}</p>
+                <p className="mb-3"><strong>Correo:</strong> {usuario.correo}</p>
+                {error && <div className="alert alert-danger">{error}</div>}
                 <Form noValidate onSubmit={manejarSubmit}>
-                  <InputTexto
-                    id="checkout-nombre"
-                    label="Nombre"
-                    value={datos.nombre}
-                    onChange={cambiar('nombre')}
-                    error={errores.nombre}
-                  />
-                  <InputTexto
-                    id="checkout-apellidos"
-                    label="Apellidos"
-                    value={datos.apellidos}
-                    onChange={cambiar('apellidos')}
-                    error={errores.apellidos}
-                  />
-                  <InputTexto
-                    id="checkout-email"
-                    label="Correo"
-                    type="email"
-                    value={datos.email}
-                    onChange={cambiar('email')}
-                    error={errores.email}
-                  />
                   <InputTexto
                     id="checkout-direccion"
                     label="Dirección de entrega o retiro"
-                    value={datos.direccion}
-                    onChange={cambiar('direccion')}
-                    error={errores.direccion}
+                    value={direccion}
+                    onChange={(e) => setDireccion(e.target.value)}
+                    error={errorDireccion}
                   />
-                  <BotonSubmit texto="Confirmar solicitud" variante="success" />
+                  <BotonSubmit
+                    texto={enviando ? 'Enviando...' : 'Confirmar solicitud'}
+                    variante="success"
+                  />
                 </Form>
               </Card.Body>
             </Card>

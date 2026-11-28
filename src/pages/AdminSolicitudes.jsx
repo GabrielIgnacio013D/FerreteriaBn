@@ -1,24 +1,51 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Table, Button, Form } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import PlantillaAdmin from '../components/templates/PlantillaAdmin';
-import { listarPedidos, actualizarEstadoPedido, ESTADOS } from '../services/pedidoService';
+import { listarPedidos, cambiarEstadoPedido, TRANSICIONES } from '../services/pedidoService';
+import { useProductos } from '../context/ProductosContext';
 import { formatearPrecio } from '../utils/formato';
+import { mensajeApi } from '../utils/mensajeApi';
 import { useTituloPagina } from '../hooks/useTituloPagina';
 
 function AdminSolicitudes() {
   const navigate = useNavigate();
-  const [pedidos, setPedidos] = useState(() => listarPedidos());
+  const { recargar } = useProductos();
+  const [pedidos, setPedidos] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
   useTituloPagina('Solicitudes');
 
-  const cambiarEstado = (id, estado) => {
-    actualizarEstadoPedido(id, estado);
-    setPedidos(listarPedidos());
+  useEffect(() => {
+    let activo = true;
+    listarPedidos()
+      .then((datos) => activo && setPedidos(datos))
+      .catch((err) => activo && setError(mensajeApi(err, 'No se pudieron cargar las solicitudes.')))
+      .finally(() => activo && setCargando(false));
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  const cambiarEstado = async (id, estado) => {
+    setError('');
+    try {
+      await cambiarEstadoPedido(id, estado);
+      setPedidos(await listarPedidos());
+      // Confirmar o cancelar mueve el stock, así que se refresca el catálogo
+      await recargar();
+    } catch (err) {
+      // Ej.: 409 "Stock insuficiente para ... no se puede confirmar"
+      setError(mensajeApi(err, 'No se pudo cambiar el estado.'));
+    }
   };
 
   return (
     <PlantillaAdmin titulo="Solicitudes">
-      {pedidos.length === 0 ? (
+      {error && <div className="alert alert-danger">{error}</div>}
+      {cargando ? (
+        <div className="alert alert-info">Cargando solicitudes...</div>
+      ) : pedidos.length === 0 ? (
         <div className="alert alert-info">Aún no hay solicitudes.</div>
       ) : (
         <div className="table-responsive">
@@ -34,35 +61,40 @@ function AdminSolicitudes() {
               </tr>
             </thead>
             <tbody>
-              {pedidos.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.id}</td>
-                  <td>{new Date(p.fecha).toLocaleDateString('es-CL')}</td>
-                  <td>{p.cliente.nombre} {p.cliente.apellidos}</td>
-                  <td>{formatearPrecio(p.total)}</td>
-                  <td>
-                    <Form.Select
-                      size="sm"
-                      aria-label={`Estado de la solicitud ${p.id}`}
-                      value={p.estado}
-                      onChange={(e) => cambiarEstado(p.id, e.target.value)}
-                    >
-                      {ESTADOS.map((estado) => (
-                        <option key={estado} value={estado}>{estado}</option>
-                      ))}
-                    </Form.Select>
-                  </td>
-                  <td className="text-end">
-                    <Button
-                      variant="outline-primary"
-                      size="sm"
-                      onClick={() => navigate(`/admin/solicitudes/${p.id}`)}
-                    >
-                      Comprobante
-                    </Button>
-                  </td>
-                </tr>
-              ))}
+              {pedidos.map((p) => {
+                const opciones = [p.estado, ...TRANSICIONES[p.estado]];
+                return (
+                  <tr key={p.id}>
+                    <td>{p.id}</td>
+                    <td>{new Date(p.creado_en).toLocaleDateString('es-CL')}</td>
+                    <td>{p.cliente.nombre}</td>
+                    <td>{formatearPrecio(p.total)}</td>
+                    <td>
+                      {/* Solo se ofrecen el estado actual y las transiciones que el backend acepta */}
+                      <Form.Select
+                        size="sm"
+                        aria-label={`Estado de la solicitud ${p.id}`}
+                        value={p.estado}
+                        disabled={opciones.length === 1}
+                        onChange={(e) => cambiarEstado(p.id, e.target.value)}
+                      >
+                        {opciones.map((estado) => (
+                          <option key={estado} value={estado}>{estado}</option>
+                        ))}
+                      </Form.Select>
+                    </td>
+                    <td className="text-end">
+                      <Button
+                        variant="outline-primary"
+                        size="sm"
+                        onClick={() => navigate(`/admin/solicitudes/${p.id}`)}
+                      >
+                        Comprobante
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </Table>
         </div>

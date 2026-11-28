@@ -1,20 +1,37 @@
+import { useEffect, useState } from 'react';
 import { Row, Col, Card, Button } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import PlantillaAdmin from '../components/templates/PlantillaAdmin';
 import { useProductos } from '../context/ProductosContext';
 import { listarPedidos } from '../services/pedidoService';
-import { listarUsuarios } from '../services/usuarioService';
+import { listarUsuariosApi } from '../services/usuariosApi';
 import { productosCriticos, ventasTotales } from '../utils/reportes';
 import { formatearPrecio } from '../utils/formato';
+import { mensajeApi } from '../utils/mensajeApi';
 import { useTituloPagina } from '../hooks/useTituloPagina';
 
 function AdminDashboard() {
   const navigate = useNavigate();
   const { productos } = useProductos();
+  const [pedidos, setPedidos] = useState([]);
+  const [usuarios, setUsuarios] = useState([]);
+  const [error, setError] = useState('');
   useTituloPagina('Dashboard');
 
-  const pedidos = listarPedidos();
-  const usuarios = listarUsuarios();
+  // Las solicitudes y los usuarios se piden juntos a la API
+  useEffect(() => {
+    let activo = true;
+    Promise.all([listarPedidos(), listarUsuariosApi()])
+      .then(([listaPedidos, listaUsuarios]) => {
+        if (!activo) return;
+        setPedidos(listaPedidos);
+        setUsuarios(listaUsuarios);
+      })
+      .catch((err) => activo && setError(mensajeApi(err, 'No se pudieron cargar los datos.')));
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const tarjetas = [
     { titulo: 'Productos', valor: productos.length, ruta: '/admin/productos' },
@@ -26,6 +43,7 @@ function AdminDashboard() {
 
   return (
     <PlantillaAdmin titulo="Dashboard">
+      {error && <div className="alert alert-danger">{error}</div>}
       <Row className="g-4">
         {tarjetas.map((t) => (
           <Col md={6} xl={4} key={t.titulo}>

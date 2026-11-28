@@ -1,42 +1,33 @@
-import productosIniciales from '../data/productos.json';
+import { api } from './api';
 
-const CLAVE = 'productos_ferreteria';
-
-function leer() {
-  const guardado = localStorage.getItem(CLAVE);
-  if (guardado === null) {
-    localStorage.setItem(CLAVE, JSON.stringify(productosIniciales));
-    return [...productosIniciales];
-  }
-  return JSON.parse(guardado);
+// Lectura pública; crear, editar y eliminar exigen JWT con rol ADMIN (lo comprueba el backend).
+export async function listarProductos() {
+  const respuesta = await api.get('/productos');
+  return respuesta.data;
 }
 
-function guardar(lista) {
-  localStorage.setItem(CLAVE, JSON.stringify(lista));
+export async function obtenerProducto(id) {
+  const respuesta = await api.get(`/productos/${id}`);
+  return respuesta.data;
 }
 
-export function listarProductos() {
-  return leer();
+export async function crearProducto(dto) {
+  const respuesta = await api.post('/productos', dto);
+  return respuesta.data;
 }
 
-export function obtenerProducto(id) {
-  return leer().find((p) => p.id === id) ?? null;
+export async function actualizarProducto(id, dto) {
+  const respuesta = await api.put(`/productos/${id}`, dto);
+  return respuesta.data;
 }
 
-export function crearProducto(datos) {
-  const lista = leer();
-  const nuevoId = Math.max(0, ...lista.map((p) => p.id)) + 1;
-  const nuevo = { ...datos, id: nuevoId };
-  guardar([...lista, nuevo]);
-  return nuevo;
+// Reposición rápida de inventario (pantalla de ítems críticos)
+export async function actualizarStock(id, stock) {
+  const respuesta = await api.patch(`/productos/${id}/stock`, { stock });
+  return respuesta.data;
 }
 
-export function actualizarProducto(id, cambios) {
-  const lista = leer().map((p) => (p.id === id ? { ...p, ...cambios } : p));
-  guardar(lista);
-  return lista.find((p) => p.id === id) ?? null;
-}
-
-export function eliminarProducto(id) {
-  guardar(leer().filter((p) => p.id !== id));
+// "Eliminar" desactiva el producto (204 sin cuerpo): sigue existiendo en el historial de solicitudes
+export async function eliminarProducto(id) {
+  await api.delete(`/productos/${id}`);
 }

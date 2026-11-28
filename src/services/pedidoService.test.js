@@ -1,36 +1,73 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { crearPedido, obtenerPedido, listarPedidos } from './pedidoService'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import {
+  ESTADOS,
+  TRANSICIONES,
+  listarPedidos,
+  obtenerPedido,
+  crearPedido,
+  cambiarEstadoPedido,
+} from './pedidoService'
+import { api } from './api'
 
-const datos = {
-  cliente: { nombre: 'Gabo', apellidos: 'Fuentes', email: 'gabo@correo.cl', direccion: 'Calle 1' },
-  items: [{ id: 1, nombre: 'Martillo', precio: 1000, cantidad: 2 }],
-  total: 2000,
-}
+vi.mock('./api', () => ({
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+}))
 
 describe('pedidoService', () => {
   beforeEach(() => {
-    localStorage.clear()
+    vi.resetAllMocks()
   })
 
-  it('crea un pedido con id 1 y estado inicial', () => {
-    const pedido = crearPedido(datos)
-    expect(pedido.id).toBe(1)
-    expect(pedido.estado).toBe('En preparación')
+  it('crea la solicitud enviando solo producto_id y cantidad', async () => {
+    api.post.mockResolvedValue({ data: { id: 7, estado: 'PENDIENTE' } })
+    const items = [
+      { id: 1, nombre: 'Martillo', precio: 1000, cantidad: 2 },
+      { id: 4, nombre: 'Disco', precio: 1290, cantidad: 1 },
+    ]
+    const solicitud = await crearPedido({ direccion: 'Calle 1', items, total: 3290 })
+
+    // El precio y el total NO viajan: los calcula el servidor desde la base de datos
+    expect(api.post).toHaveBeenCalledWith('/solicitudes', {
+      direccion: 'Calle 1',
+      items: [
+        { producto_id: 1, cantidad: 2 },
+        { producto_id: 4, cantidad: 1 },
+      ],
+    })
+    expect(solicitud.id).toBe(7)
   })
 
-  it('asigna ids consecutivos', () => {
-    crearPedido(datos)
-    const segundo = crearPedido(datos)
-    expect(segundo.id).toBe(2)
-    expect(listarPedidos().length).toBe(2)
+  it('lista las solicitudes con GET /solicitudes', async () => {
+    api.get.mockResolvedValue({ data: [{ id: 1 }, { id: 2 }] })
+    const lista = await listarPedidos()
+    expect(api.get).toHaveBeenCalledWith('/solicitudes')
+    expect(lista).toHaveLength(2)
   })
 
-  it('obtiene un pedido por su id', () => {
-    const pedido = crearPedido(datos)
-    expect(obtenerPedido(pedido.id).total).toBe(2000)
+  it('obtiene una solicitud por su id', async () => {
+    api.get.mockResolvedValue({ data: { id: 3, total: 2000 } })
+    const solicitud = await obtenerPedido(3)
+    expect(api.get).toHaveBeenCalledWith('/solicitudes/3')
+    expect(solicitud.total).toBe(2000)
   })
 
-  it('devuelve null si el pedido no existe', () => {
-    expect(obtenerPedido(99)).toBeNull()
+  it('cambia el estado con PATCH /solicitudes/:id/estado', async () => {
+    api.patch.mockResolvedValue({ data: { id: 3, estado: 'CONFIRMADA' } })
+    const solicitud = await cambiarEstadoPedido(3, 'CONFIRMADA')
+    expect(api.patch).toHaveBeenCalledWith('/solicitudes/3/estado', { estado: 'CONFIRMADA' })
+    expect(solicitud.estado).toBe('CONFIRMADA')
+  })
+
+  it('propaga el error si no hay stock (409)', async () => {
+    api.patch.mockRejectedValue(new Error('Request failed with status code 409'))
+    await expect(cambiarEstadoPedido(3, 'CONFIRMADA')).rejects.toThrow('409')
+  })
+
+  it('define las transiciones válidas de estado', () => {
+    expect(TRANSICIONES.PENDIENTE).toEqual(['CONFIRMADA', 'CANCELADA'])
+    expect(TRANSICIONES.CONFIRMADA).toEqual(['ENVIADA', 'CANCELADA'])
+    expect(TRANSICIONES.ENTREGADA).toEqual([])
+    expect(TRANSICIONES.CANCELADA).toEqual([])
+    expect(Object.keys(TRANSICIONES)).toEqual(ESTADOS)
   })
 })

@@ -3,33 +3,44 @@ import { Container, Row, Col, Card, Button } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import { useProductos } from '../context/ProductosContext';
 import { useTituloPagina } from '../hooks/useTituloPagina';
+import { mensajeApi } from '../utils/mensajeApi';
 import TablaProductos from '../components/organisms/TablaProductos';
 import FormularioProducto from '../components/organisms/FormularioProducto';
 
 function AdminProductos() {
-  const { productos, crear, actualizar, eliminar } = useProductos();
+  const { productos, categorias, cargando, crear, actualizar, eliminar } = useProductos();
   const navigate = useNavigate();
   useTituloPagina('Administrar productos');
 
   // null = formulario cerrado, 'nuevo' = creando, objeto producto = editando
   const [editando, setEditando] = useState(null);
   const [mensaje, setMensaje] = useState('');
+  const [error, setError] = useState('');
 
-  const guardar = (datos) => {
-    if (editando === 'nuevo') {
-      crear(datos);
-      setMensaje('Producto creado correctamente.');
-    } else {
-      actualizar(editando.id, datos);
-      setMensaje('Producto actualizado correctamente.');
+  const guardar = async (dto) => {
+    setError('');
+    try {
+      if (editando === 'nuevo') {
+        await crear(dto);
+        setMensaje('Producto creado correctamente.');
+      } else {
+        await actualizar(editando.id, dto);
+        setMensaje('Producto actualizado correctamente.');
+      }
+      setEditando(null);
+    } catch (err) {
+      setError(mensajeApi(err, 'No se pudo guardar el producto.'));
     }
-    setEditando(null);
   };
 
-  const borrar = (id) => {
-    if (window.confirm('¿Seguro que quieres eliminar este producto?')) {
-      eliminar(id);
+  const borrar = async (id) => {
+    if (!window.confirm('¿Seguro que quieres eliminar este producto?')) return;
+    setError('');
+    try {
+      await eliminar(id);
       setMensaje('Producto eliminado correctamente.');
+    } catch (err) {
+      setError(mensajeApi(err, 'No se pudo eliminar el producto.'));
     }
   };
 
@@ -42,21 +53,37 @@ function AdminProductos() {
             <Button variant="outline-primary" className="me-2" onClick={() => navigate('/menu')}>
               ← Menú
             </Button>
-            <Button variant="success" onClick={() => { setMensaje(''); setEditando('nuevo'); }}>
+            <Button
+              variant="success"
+              onClick={() => {
+                setMensaje('');
+                setError('');
+                setEditando('nuevo');
+              }}
+            >
               + Nuevo producto
             </Button>
           </div>
         </div>
 
         {mensaje && <div className="alert alert-success">{mensaje}</div>}
+        {error && <div className="alert alert-danger">{error}</div>}
 
         <Row className="g-4">
           <Col lg={editando ? 8 : 12}>
-            <TablaProductos
-              productos={productos}
-              onEditar={(p) => { setMensaje(''); setEditando(p); }}
-              onEliminar={borrar}
-            />
+            {cargando ? (
+              <div className="alert alert-info">Cargando productos...</div>
+            ) : (
+              <TablaProductos
+                productos={productos}
+                onEditar={(p) => {
+                  setMensaje('');
+                  setError('');
+                  setEditando(p);
+                }}
+                onEliminar={borrar}
+              />
+            )}
           </Col>
 
           {editando && (
@@ -69,6 +96,7 @@ function AdminProductos() {
                   <FormularioProducto
                     key={editando === 'nuevo' ? 'nuevo' : editando.id}
                     producto={editando === 'nuevo' ? null : editando}
+                    categorias={categorias}
                     onGuardar={guardar}
                     onCancelar={() => setEditando(null)}
                   />

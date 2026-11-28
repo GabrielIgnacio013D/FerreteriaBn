@@ -1,37 +1,38 @@
-const CLAVE = 'pedidos';
+import { api } from './api';
 
-export const ESTADOS = ['En preparación', 'Despachado', 'Entregado'];
+export const ESTADOS = ['PENDIENTE', 'CONFIRMADA', 'ENVIADA', 'ENTREGADA', 'CANCELADA'];
 
-function leer() {
-  const guardado = localStorage.getItem(CLAVE);
-  return guardado === null ? [] : JSON.parse(guardado);
+// Mismas transiciones que valida el backend; aquí solo sirven para ofrecer opciones válidas.
+export const TRANSICIONES = {
+  PENDIENTE: ['CONFIRMADA', 'CANCELADA'],
+  CONFIRMADA: ['ENVIADA', 'CANCELADA'],
+  ENVIADA: ['ENTREGADA'],
+  ENTREGADA: [],
+  CANCELADA: [],
+};
+
+// El ADMIN recibe todas; el CLIENTE solo las suyas (el filtro lo impone el servidor).
+export async function listarPedidos() {
+  const respuesta = await api.get('/solicitudes');
+  return respuesta.data;
 }
 
-export function listarPedidos() {
-  return leer();
+export async function obtenerPedido(id) {
+  const respuesta = await api.get(`/solicitudes/${id}`);
+  return respuesta.data;
 }
 
-export function obtenerPedido(id) {
-  return leer().find((p) => p.id === id) ?? null;
-}
-
-export function crearPedido({ cliente, items, total }) {
-  const lista = leer();
-  const id = Math.max(0, ...lista.map((p) => p.id)) + 1;
-  const pedido = {
-    id,
-    cliente,
-    items,
-    total,
-    estado: ESTADOS[0],
-    fecha: new Date().toISOString(),
+// Solo se envía qué producto y cuántas unidades: el precio, el total y el dueño los fija el servidor.
+export async function crearPedido({ direccion, items }) {
+  const dto = {
+    direccion,
+    items: items.map((i) => ({ producto_id: i.id, cantidad: i.cantidad })),
   };
-  localStorage.setItem(CLAVE, JSON.stringify([...lista, pedido]));
-  return pedido;
+  const respuesta = await api.post('/solicitudes', dto);
+  return respuesta.data;
 }
 
-export function actualizarEstadoPedido(id, estado) {
-  const lista = leer().map((p) => (p.id === id ? { ...p, estado } : p));
-  localStorage.setItem(CLAVE, JSON.stringify(lista));
-  return lista.find((p) => p.id === id) ?? null;
+export async function cambiarEstadoPedido(id, estado) {
+  const respuesta = await api.patch(`/solicitudes/${id}/estado`, { estado });
+  return respuesta.data;
 }
