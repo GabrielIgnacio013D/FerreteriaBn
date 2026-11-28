@@ -11,6 +11,7 @@ const VACIO = {
   precio: '',
   stock: '',
   stockCritico: '5',
+  oferta: false,
 };
 
 const esEntero = (valor) => Number.isInteger(Number(valor));
@@ -25,6 +26,7 @@ function FormularioProducto({ producto, categorias, onGuardar, onCancelar }) {
           precio: String(producto.precio),
           stock: String(producto.stock),
           stockCritico: String(producto.stock_critico ?? 5),
+          oferta: Boolean(producto.oferta),
         }
       : VACIO
   );
@@ -59,6 +61,7 @@ function FormularioProducto({ producto, categorias, onGuardar, onCancelar }) {
         precio: Number(datos.precio),
         stock: Number(datos.stock),
         stock_critico: Number(datos.stockCritico),
+        oferta: datos.oferta,
       });
     }
   };
@@ -128,6 +131,15 @@ function FormularioProducto({ producto, categorias, onGuardar, onCancelar }) {
           />
         </Col>
       </Row>
+
+      <Form.Check
+        type="checkbox"
+        id="producto-oferta"
+        label="En oferta"
+        className="mb-3"
+        checked={datos.oferta}
+        onChange={(e) => setDatos({ ...datos, oferta: e.target.checked })}
+      />
 
       <BotonSubmit texto="Guardar" variante="success" />
       <Button variant="outline-secondary" className="w-100 mt-2" onClick={onCancelar}>

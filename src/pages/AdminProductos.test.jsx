@@ -65,6 +65,7 @@ describe('AdminProductos (página)', () => {
       precio: 1000,
       stock: 5,
       stock_critico: 5,
+      oferta: false,
     })
   })
 

@@ -52,7 +52,20 @@ describe('FormularioProducto', () => {
       precio: 15990,
       stock: 5,
       stock_critico: 5,
+      oferta: false,
     })
+  })
+
+  it('envía oferta en true al marcar la casilla En oferta', async () => {
+    const { onGuardar } = montar()
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Martillo')
+    await userEvent.selectOptions(screen.getByLabelText('Categoría'), '1')
+    await userEvent.type(screen.getByLabelText('Precio'), '15990')
+    await userEvent.type(screen.getByLabelText('Stock'), '5')
+    await userEvent.click(screen.getByLabelText('En oferta'))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(onGuardar).toHaveBeenCalledWith(expect.objectContaining({ oferta: true }))
   })
 
   it('no guarda si el precio no es un número entero', async () => {
@@ -75,12 +88,14 @@ describe('FormularioProducto', () => {
       precio: 15990,
       stock: 12,
       stock_critico: 3,
+      oferta: true,
     }
     montar({ producto })
     expect(screen.getByLabelText('Nombre')).toHaveValue('Martillo')
     expect(screen.getByLabelText('Categoría')).toHaveValue('2')
     expect(screen.getByLabelText('Stock')).toHaveValue(12)
     expect(screen.getByLabelText('Stock crítico')).toHaveValue(3)
+    expect(screen.getByLabelText('En oferta')).toBeChecked()
   })
 
   it('llama a onCancelar al presionar Cancelar', async () => {
